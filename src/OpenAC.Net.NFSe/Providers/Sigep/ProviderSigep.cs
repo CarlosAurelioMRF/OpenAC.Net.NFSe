@@ -160,7 +160,7 @@ internal class ProviderSigep : ProviderABRASF200
 
         ideTomador.AddChild(AddTag(TipoCampo.Str, "", "InscricaoMunicipal", 1, 15, Ocorrencia.NaoObrigatoria, nota.Tomador.InscricaoMunicipal));
 
-        ideTomador.AddChild(AddTag(TipoCampo.Str, "", "tsInscricaoEstadual", 1, 15, Ocorrencia.NaoObrigatoria, nota.Tomador.InscricaoEstadual));
+        ideTomador.AddChild(AddTag(TipoCampo.Str, "", "InscricaoEstadual", 1, 15, Ocorrencia.NaoObrigatoria, nota.Tomador.InscricaoEstadual));
 
         tomador.AddChild(AddTag(TipoCampo.Str, "", "RazaoSocial", 1, 115, Ocorrencia.NaoObrigatoria, nota.Tomador.RazaoSocial));
 
@@ -182,9 +182,9 @@ internal class ProviderSigep : ProviderABRASF200
             endereco.AddChild(AddTag(TipoCampo.Str, "", "Complemento", 1, 60, Ocorrencia.NaoObrigatoria, nota.Tomador.Endereco.Complemento));
             endereco.AddChild(AddTag(TipoCampo.Str, "", "Bairro", 1, 60, Ocorrencia.NaoObrigatoria, nota.Tomador.Endereco.Bairro));
             endereco.AddChild(AddTag(TipoCampo.Int, "", "CodigoMunicipio", 7, 7, Ocorrencia.MaiorQueZero, CorrelacaoCidadeGoianiaXCodigoIBGE.GetCodigoCidadeFromCodigoIBGE(nota.Tomador.Endereco.CodigoMunicipio.ToString())));
-            endereco.AddChild(AddTag(TipoCampo.Int, "", "CodigoPaisEstrangeiro", 5, 5, Ocorrencia.MaiorQueZero, nota.Tomador.Endereco.CodigoPais));
-            endereco.AddChild(AddTag(TipoCampo.Int, "", "EstadoPaisEstrangeiro", 1, 60, Ocorrencia.MaiorQueZero, nota.Tomador.Endereco.EstadoPaisEstrangeiro));
-            endereco.AddChild(AddTag(TipoCampo.Int, "", "CidadePaisEstrangeiro", 1, 60, Ocorrencia.MaiorQueZero, nota.Tomador.Endereco.CidadePaisEstrangeiro));
+            //endereco.AddChild(AddTag(TipoCampo.Int, "", "CodigoPaisEstrangeiro", 5, 5, Ocorrencia.MaiorQueZero, nota.Tomador.Endereco.CodigoPais));
+            //endereco.AddChild(AddTag(TipoCampo.Int, "", "EstadoPaisEstrangeiro", 1, 60, Ocorrencia.MaiorQueZero, nota.Tomador.Endereco.EstadoPaisEstrangeiro));
+            //endereco.AddChild(AddTag(TipoCampo.Int, "", "CidadePaisEstrangeiro", 1, 60, Ocorrencia.MaiorQueZero, nota.Tomador.Endereco.CidadePaisEstrangeiro));
             endereco.AddChild(AddTag(TipoCampo.Str, "", "Uf", 2, 2, Ocorrencia.NaoObrigatoria, nota.Tomador.Endereco.Uf));
             endereco.AddChild(AddTag(TipoCampo.StrNumber, "", "Cep", 8, 8, Ocorrencia.NaoObrigatoria, nota.Tomador.Endereco.Cep));
         }

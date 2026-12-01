@@ -29,8 +29,12 @@
 // <summary></summary>
 // ***********************************************************************
 
+using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Xml.Linq;
 using OpenAC.Net.DFe.Core.Attributes;
+using OpenAC.Net.DFe.Core.Extensions;
 using OpenAC.Net.DFe.Core.Common;
 using OpenAC.Net.DFe.Core.Document;
 using OpenAC.Net.DFe.Core.Serializer;
@@ -40,6 +44,8 @@ using OpenAC.Net.NFSe.Providers;
 namespace OpenAC.Net.NFSe.Commom.Model;
 
 [DFeRoot("Municipio", Namespace = "https://www.openac.net.br/")]
+// Não é "partial" de propósito: o gerador do OpenAC.Net.DFe.Core 1.8.x gera código inválido para
+// dicionários com chave enum (UrlHomologacao/UrlProducao), então a serialização é feita à mão abaixo.
 public sealed class OpenMunicipioNFSe : DFeDocument<OpenMunicipioNFSe>
 {
     #region Constructors
@@ -145,4 +151,107 @@ public sealed class OpenMunicipioNFSe : DFeDocument<OpenMunicipioNFSe>
     public Dictionary<TipoUrl, string> UrlProducao { get; set; }
 
     #endregion Propriedades
+
+    #region Serialização
+
+    private const string RootName = "Municipio";
+    private const string RootNamespace = "https://www.openac.net.br/";
+
+    /// <inheritdoc />
+    public override XElement WriteToXml(string? rootName = null, string? rootNamespace = null, SerializerOptions? options = null)
+    {
+        XNamespace ns = rootNamespace ?? RootNamespace;
+        var element = new XElement(ns + (string.IsNullOrEmpty(rootName) ? RootName : rootName!));
+
+        element.Add(new XElement(ns + "Codigo", Codigo));
+        if (!string.IsNullOrEmpty(Nome)) element.Add(new XElement(ns + "Nome", Nome));
+        element.Add(new XElement(ns + "UF", UF.GetDFeValue()));
+        element.Add(new XElement(ns + "Provedor", Provedor.GetDFeValue()));
+        element.Add(new XElement(ns + "Versao", Versao.GetDFeValue()));
+
+        if (Parametros != null)
+            element.Add(new XElement(ns + "Parametros", Parametros.Select(p =>
+                new XElement(ns + "Item",
+                    new XElement(ns + "Id", p.Key),
+                    p.Value == null ? null : new XElement(ns + "Parametro", p.Value)))));
+
+        if (UrlHomologacao != null) element.Add(WriteUrls(ns, "UrlHomologacao", UrlHomologacao));
+        if (UrlProducao != null) element.Add(WriteUrls(ns, "UrlProducao", UrlProducao));
+
+        return element;
+    }
+
+    /// <inheritdoc />
+    public override void ReadXml(XElement element, SerializerOptions? options = null)
+    {
+        if (element == null) return;
+
+        Codigo = int.TryParse(Child(element, "Codigo")?.Value, out var codigo) ? codigo : 0;
+        Nome = Child(element, "Nome")?.Value ?? "";
+        UF = ParseEnum<DFeSiglaUF>(Child(element, "UF")?.Value);
+        Provedor = ParseEnum<NFSeProvider>(Child(element, "Provedor")?.Value);
+        Versao = ParseEnum<VersaoNFSe>(Child(element, "Versao")?.Value);
+
+        Parametros = new Dictionary<string, string?>();
+        var parametros = Child(element, "Parametros");
+        if (parametros != null)
+        {
+            foreach (var item in parametros.Elements())
+            {
+                var id = Child(item, "Id")?.Value;
+                if (id != null) Parametros[id] = Child(item, "Parametro")?.Value;
+            }
+        }
+
+        UrlHomologacao = ReadUrls(Child(element, "UrlHomologacao"), UrlHomologacao);
+        UrlProducao = ReadUrls(Child(element, "UrlProducao"), UrlProducao);
+    }
+
+    /// <summary>
+    /// Deserializa um municipio a partir do elemento XML informado (usado pelo <see cref="MunicipiosNFSe"/>).
+    /// </summary>
+    public static OpenMunicipioNFSe? ReadFromXml(XElement? element, SerializerOptions? options = null)
+    {
+        if (element == null) return null;
+
+        var item = new OpenMunicipioNFSe();
+        item.ReadXml(element, options);
+        return item;
+    }
+
+    private static XElement WriteUrls(XNamespace ns, string name, Dictionary<TipoUrl, string> urls) =>
+        new(ns + name, urls.Select(u =>
+            new XElement(ns + "Item",
+                new XElement(ns + "TipoUrl", u.Key.ToString()),
+                string.IsNullOrEmpty(u.Value) ? null : new XElement(ns + "Url", u.Value))));
+
+    private static Dictionary<TipoUrl, string> ReadUrls(XElement? element, Dictionary<TipoUrl, string> current)
+    {
+        if (element == null) return current;
+
+        var urls = new Dictionary<TipoUrl, string>();
+        foreach (var item in element.Elements())
+        {
+            var tipo = Child(item, "TipoUrl")?.Value;
+            if (tipo != null && Enum.TryParse<TipoUrl>(tipo, out var key))
+                urls[key] = Child(item, "Url")?.Value ?? string.Empty;
+        }
+
+        return urls;
+    }
+
+    private static XElement? Child(XElement element, string name) =>
+        element.Elements().FirstOrDefault(e => e.Name.LocalName == name);
+
+    private static T ParseEnum<T>(string? value) where T : struct, Enum
+    {
+        if (string.IsNullOrEmpty(value)) return default;
+
+        foreach (T item in Enum.GetValues(typeof(T)))
+            if (item.GetDFeValue() == value) return item;
+
+        return Enum.TryParse<T>(value, out var parsed) ? parsed : default;
+    }
+
+    #endregion Serialização
 }

@@ -82,6 +82,104 @@ internal sealed class ProviderWebIss2 : ProviderABRASF202
         return servico;
     }
 
+    protected override XElement? WriteTomadorRps(NotaServico nota)
+    {
+        var tomador = base.WriteTomadorRps(nota);
+        if (tomador == null) return null;
+
+        tomador.Element("IdentificacaoTomador")?.AddChild(AddTag(TipoCampo.Str, "", "InscricaoEstadual", 1, 20, Ocorrencia.NaoObrigatoria, nota.Tomador.InscricaoEstadual));
+
+        // NifTomador deve ser a última tag do tcDadosTomador (após Contato).
+        tomador.AddChild(AddTag(TipoCampo.Str, "", "NifTomador", 1, 40, Ocorrencia.NaoObrigatoria, nota.Tomador.DocEstrangeiro));
+
+        return tomador;
+    }
+
+    protected override XElement WriteValoresRps(NotaServico nota)
+    {
+        var valores = base.WriteValoresRps(nota);
+
+        if (nota.Servico.Valores.CstPisCofins.IsEmpty() || nota.Servico.Valores.TipoRetencaoPisCofins.IsEmpty()) return valores;
+
+        var infoPisCofins = new XElement("InfoPisCofins");
+        infoPisCofins.AddChild(AddTag(TipoCampo.StrNumber, "", "CST", 2, 2, Ocorrencia.Obrigatoria, nota.Servico.Valores.CstPisCofins));
+        infoPisCofins.AddChild(AddTag(TipoCampo.StrNumber, "", "tpRetPisCofins", 1, 1, Ocorrencia.Obrigatoria, nota.Servico.Valores.TipoRetencaoPisCofins));
+        valores.AddChild(infoPisCofins);
+
+        return valores;
+    }
+
+    protected override XElement? WriteIntermediarioRps(NotaServico nota)
+    {
+        if (nota.Intermediario.CpfCnpj.IsEmpty()) return null;
+
+        var intermediario = new XElement("Intermediario");
+        var ideIntermediario = new XElement("IdentificacaoIntermediario");
+        intermediario.Add(ideIntermediario);
+
+        var cpfCnpj = new XElement("CpfCnpj");
+        ideIntermediario.Add(cpfCnpj);
+
+        cpfCnpj.AddChild(AdicionarTagCNPJCPF("", "Cpf", "Cnpj", nota.Intermediario.CpfCnpj));
+
+        ideIntermediario.AddChild(AddTag(TipoCampo.Str, "", "InscricaoMunicipal", 1, 15, Ocorrencia.NaoObrigatoria, nota.Intermediario.InscricaoMunicipal));
+        ideIntermediario.AddChild(AddTag(TipoCampo.Str, "", "InscricaoEstadual", 1, 20, Ocorrencia.NaoObrigatoria, nota.Intermediario.InscricaoEstadual));
+
+        intermediario.AddChild(AddTag(TipoCampo.Str, "", "RazaoSocial", 1, 150, Ocorrencia.Obrigatoria, nota.Intermediario.RazaoSocial));
+        intermediario.AddChild(AddTag(TipoCampo.StrNumber, "", "CodigoMunicipio", 7, 7, Ocorrencia.Obrigatoria, nota.Intermediario.CodigoMunicipio));
+
+        return intermediario;
+    }
+
+    protected override XElement? WriteConstrucaoCivilRps(NotaServico nota)
+    {
+        var obra = nota.ConstrucaoCivil;
+        var possuiEndereco = !obra.LogradouroObra.IsEmpty();
+
+        if (obra.ArtObra.IsEmpty() && obra.CodigoObra.IsEmpty() && !possuiEndereco) return null;
+
+        var construcao = new XElement("ConstrucaoCivil");
+
+        construcao.AddChild(AddTag(TipoCampo.Str, "", "CodigoObra", 1, 30, Ocorrencia.NaoObrigatoria, obra.CodigoObra));
+        construcao.AddChild(AddTag(TipoCampo.Str, "", "Art", 1, 30, Ocorrencia.NaoObrigatoria, obra.ArtObra));
+
+        if (!possuiEndereco) return construcao;
+
+        var enderecoObra = new XElement("EnderecoObra");
+
+        if (!obra.CidadeExteriorObra.IsEmpty())
+        {
+            var endExt = new XElement("endExt");
+            endExt.AddChild(AddTag(TipoCampo.Str, "", "cEndPost", 1, 11, Ocorrencia.Obrigatoria, obra.CepObra));
+            endExt.AddChild(AddTag(TipoCampo.Str, "", "xCidade", 1, 60, Ocorrencia.Obrigatoria, obra.CidadeExteriorObra));
+            endExt.AddChild(AddTag(TipoCampo.Str, "", "xEstProvReg", 1, 60, Ocorrencia.Obrigatoria, obra.EstadoRegiaoExteriorObra));
+            enderecoObra.AddChild(endExt);
+        }
+        else
+        {
+            enderecoObra.AddChild(AddTag(TipoCampo.StrNumber, "", "CEP", 8, 8, Ocorrencia.Obrigatoria, obra.CepObra));
+        }
+
+        enderecoObra.AddChild(AddTag(TipoCampo.Str, "", "xLgr", 1, 255, Ocorrencia.Obrigatoria, obra.LogradouroObra));
+        enderecoObra.AddChild(AddTag(TipoCampo.Str, "", "nro", 1, 60, Ocorrencia.Obrigatoria, obra.NumeroObra));
+        enderecoObra.AddChild(AddTag(TipoCampo.Str, "", "xCpl", 1, 156, Ocorrencia.NaoObrigatoria, obra.ComplementoObra));
+        enderecoObra.AddChild(AddTag(TipoCampo.Str, "", "xBairro", 1, 60, Ocorrencia.Obrigatoria, obra.BairroObra));
+
+        construcao.AddChild(enderecoObra);
+
+        return construcao;
+    }
+
+    protected override void LoadTomador(NotaServico nota, XElement rpsRoot)
+    {
+        base.LoadTomador(nota, rpsRoot);
+
+        var rootTomador = rpsRoot.ElementAnyNs("Tomador");
+        if (rootTomador == null) return;
+
+        nota.Tomador.DocEstrangeiro = rootTomador.ElementAnyNs("NifTomador")?.GetValue<string>() ?? string.Empty;
+    }
+
     protected override XElement WriteRps(NotaServico nota)
     {
         var rootRps = new XElement("Rps");
@@ -135,12 +233,30 @@ internal sealed class ProviderWebIss2 : ProviderABRASF202
         var ibsCbs = new XElement("IBSCBS");
 
         ibsCbs.AddChild(AddTag(TipoCampo.StrNumber, "", "finNFSe", 1, 1, Ocorrencia.Obrigatoria, info.FinalidadeNFSe));
-        ibsCbs.AddChild(AddTag(TipoCampo.StrNumber, "", "indFinal", 1, 1, Ocorrencia.Obrigatoria, info.IndicadorFinal));
+        ibsCbs.AddChild(AddTag(TipoCampo.StrNumber, "", "indFinal", 1, 1, Ocorrencia.NaoObrigatoria, info.IndicadorFinal));
         ibsCbs.AddChild(AddTag(TipoCampo.StrNumber, "", "cIndOp", 6, 6, Ocorrencia.Obrigatoria, info.CodigoIndicadorOperacao));
         ibsCbs.AddChild(AddTag(TipoCampo.StrNumber, "", "tpOper", 1, 1, Ocorrencia.NaoObrigatoria, info.TipoOperacao));
+
+        var referencias = info.ReferenciasNFSe?.Where(x => !x.IsEmpty()).ToList();
+        if (referencias?.Count > 0)
+        {
+            var gRefNFSe = new XElement("gRefNFSe");
+
+            foreach (var referencia in referencias)
+                gRefNFSe.AddChild(AddTag(TipoCampo.Str, "", "refNFSe", 50, 50, Ocorrencia.Obrigatoria, referencia));
+
+            ibsCbs.AddChild(gRefNFSe);
+        }
+
+        ibsCbs.AddChild(AddTag(TipoCampo.StrNumber, "", "tpEnteGov", 1, 1, Ocorrencia.NaoObrigatoria, info.TipoEnteGov));
         ibsCbs.AddChild(AddTag(TipoCampo.StrNumber, "", "indDest", 1, 1, Ocorrencia.Obrigatoria, info.IndicadorDestinatario));
 
         var valores = new XElement("valores");
+
+        var gReeRepRes = WriteReeRepResRps(info.Valores.ReembolsoRepasseRessarcimento);
+        if (gReeRepRes != null)
+            valores.AddChild(gReeRepRes);
+
         var trib = new XElement("trib");
         var gIbsCbs = new XElement("gIBSCBS");
         gIbsCbs.AddChild(AddTag(TipoCampo.StrNumber, "", "CST", 3, 3, Ocorrencia.Obrigatoria, info.Valores.Tributos.SituacaoClassificacao.CodigoSituacaoTributaria));
@@ -150,6 +266,74 @@ internal sealed class ProviderWebIss2 : ProviderABRASF202
         ibsCbs.AddChild(valores);
 
         return ibsCbs;
+    }
+
+    XElement? WriteReeRepResRps(InfoReeRepRes? reeRepRes)
+    {
+        if (reeRepRes?.Documentos == null || reeRepRes.Documentos.Count == 0) return null;
+
+        var gReeRepRes = new XElement("gReeRepRes");
+
+        foreach (var documento in reeRepRes.Documentos)
+        {
+            var documentos = new XElement("documentos");
+
+            if (documento.DocumentoDFeNacional != null)
+            {
+                var dFe = new XElement("dFeNacional");
+                dFe.AddChild(AddTag(TipoCampo.StrNumber, "", "tipoChaveDFe", 1, 1, Ocorrencia.Obrigatoria, documento.DocumentoDFeNacional.TipoChaveDFe));
+                dFe.AddChild(AddTag(TipoCampo.Str, "", "xTipoChaveDFe", 1, 255, Ocorrencia.NaoObrigatoria, documento.DocumentoDFeNacional.DescricaoTipoChaveDFe));
+                dFe.AddChild(AddTag(TipoCampo.Str, "", "chaveDFe", 1, 50, Ocorrencia.Obrigatoria, documento.DocumentoDFeNacional.ChaveDFe));
+                documentos.AddChild(dFe);
+            }
+            else if (documento.DocumentoFiscalOutro != null)
+            {
+                var docFiscal = new XElement("docFiscalOutro");
+                docFiscal.AddChild(AddTag(TipoCampo.StrNumber, "", "cMunDocFiscal", 7, 7, Ocorrencia.Obrigatoria, documento.DocumentoFiscalOutro.CodigoMunicipioDocumentoFiscal));
+                docFiscal.AddChild(AddTag(TipoCampo.Str, "", "nDocFiscal", 1, 255, Ocorrencia.Obrigatoria, documento.DocumentoFiscalOutro.NumeroDocumentoFiscal));
+                docFiscal.AddChild(AddTag(TipoCampo.Str, "", "xDocFiscal", 1, 255, Ocorrencia.Obrigatoria, documento.DocumentoFiscalOutro.DescricaoDocumentoFiscal));
+                documentos.AddChild(docFiscal);
+            }
+            else if (documento.DocumentoOutro != null)
+            {
+                var docOutro = new XElement("docOutro");
+                docOutro.AddChild(AddTag(TipoCampo.Str, "", "nDoc", 1, 255, Ocorrencia.Obrigatoria, documento.DocumentoOutro.NumeroDocumento));
+                docOutro.AddChild(AddTag(TipoCampo.Str, "", "xDoc", 1, 255, Ocorrencia.Obrigatoria, documento.DocumentoOutro.DescricaoDocumento));
+                documentos.AddChild(docOutro);
+            }
+            else
+            {
+                continue;
+            }
+
+            if (documento.Fornecedor != null)
+            {
+                var fornec = new XElement("fornec");
+
+                if (!documento.Fornecedor.Cnpj.IsEmpty())
+                    fornec.AddChild(AddTag(TipoCampo.StrNumber, "", "CNPJ", 14, 14, Ocorrencia.Obrigatoria, documento.Fornecedor.Cnpj));
+                else if (!documento.Fornecedor.Cpf.IsEmpty())
+                    fornec.AddChild(AddTag(TipoCampo.StrNumber, "", "CPF", 11, 11, Ocorrencia.Obrigatoria, documento.Fornecedor.Cpf));
+                else if (!documento.Fornecedor.Nif.IsEmpty())
+                    fornec.AddChild(AddTag(TipoCampo.Str, "", "NIF", 1, 40, Ocorrencia.Obrigatoria, documento.Fornecedor.Nif));
+                else if (!documento.Fornecedor.CodigoNaoNif.IsEmpty())
+                    fornec.AddChild(AddTag(TipoCampo.StrNumber, "", "cNaoNIF", 1, 1, Ocorrencia.Obrigatoria, documento.Fornecedor.CodigoNaoNif));
+
+                fornec.AddChild(AddTag(TipoCampo.Str, "", "xNome", 1, 150, Ocorrencia.Obrigatoria, documento.Fornecedor.Nome));
+
+                documentos.AddChild(fornec);
+            }
+
+            documentos.AddChild(AddTag(TipoCampo.Dat, "", "dtEmiDoc", 10, 10, Ocorrencia.Obrigatoria, documento.DataEmissaoDocumento));
+            documentos.AddChild(AddTag(TipoCampo.Dat, "", "dtCompDoc", 10, 10, Ocorrencia.Obrigatoria, documento.DataCompetenciaDocumento));
+            documentos.AddChild(AddTag(TipoCampo.StrNumber, "", "tpReeRepRes", 2, 2, Ocorrencia.Obrigatoria, documento.TipoReeRepRes));
+            documentos.AddChild(AddTag(TipoCampo.Str, "", "xTpReeRepRes", 1, 150, Ocorrencia.NaoObrigatoria, documento.DescricaoTipoReeRepRes));
+            documentos.AddChild(AddTag(TipoCampo.De2, "", "vlrReeRepRes", 1, 15, Ocorrencia.Obrigatoria, documento.ValorReeRepRes));
+
+            gReeRepRes.Add(documentos);
+        }
+
+        return gReeRepRes.HasElements ? gReeRepRes : null;
     }
 
     protected override void TratarRetornoEnviarSincrono(RetornoEnviar retornoWebservice, NotaServicoCollection notas)

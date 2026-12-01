@@ -1231,9 +1231,7 @@ public abstract class ProviderBase : IOpenLog, IDisposable
             signature.KeyInfo.X509Data.X509Certificate.IsEmpty())
             return null;
 
-        var ms = new MemoryStream();
-        var serializer = DFeSerializer<DFeSignature>.CreateSerializer<DFeSignature>();
-        return !serializer.Serialize(signature, ms) ? null : XElement.Load(ms);
+        return signature.WriteToXml();
     }
 
     /// <summary>
@@ -1245,8 +1243,9 @@ public abstract class ProviderBase : IOpenLog, IDisposable
     {
         if (element == null) return new DFeSignature();
 
-        var serializer = DFeSerializer<DFeSignature>.CreateSerializer<DFeSignature>();
-        return serializer.Deserialize(element.ToString());
+        var signature = new DFeSignature();
+        signature.ReadXml(element);
+        return signature;
     }
 
     /// <summary>
