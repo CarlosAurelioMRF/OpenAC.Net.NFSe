@@ -1424,10 +1424,10 @@ public abstract class ProviderABRASF200 : ProviderBase
         loteBuilder.Append($"<SubstituirNfseEnvio {GetNamespace()}>");
         loteBuilder.Append($"<SubstituicaoNfse Id=\"SB{retornoWebservice.CodigoCancelamento}\">");
 
-        loteBuilder.Append(XmlSigning.AssinarXml(pedidoCancelamento.ToString(), "Pedido", "InfPedidoCancelamento", Certificado).RemoverDeclaracaoXml());
+        loteBuilder.Append(pedidoCancelamento);
 
         var xmlRps = WriteXmlRps(notas[0], false, false);
-        loteBuilder.Append(XmlSigning.AssinarXml(xmlRps, "Rps", "InfDeclaracaoPrestacaoServico", Certificado).RemoverDeclaracaoXml());
+        loteBuilder.Append(xmlRps);
         GravarRpsEmDisco(xmlRps, $"Rps-{notas[0].IdentificacaoRps.DataEmissao:yyyyMMdd}-{notas[0].IdentificacaoRps.Numero}.xml", notas[0].IdentificacaoRps.DataEmissao);
 
         loteBuilder.Append("</SubstituicaoNfse>");
@@ -1439,6 +1439,9 @@ public abstract class ProviderABRASF200 : ProviderBase
     /// <inheritdoc />
     protected override void AssinarSubstituirNFSe(RetornoSubstituirNFSe retornoWebservice)
     {
+        // O Pedido e o Rps são assinados já dentro do SubstituirNfseEnvio: herdam o namespace dele, que faz parte do conteúdo assinado.
+        retornoWebservice.XmlEnvio = XmlSigning.AssinarXml(retornoWebservice.XmlEnvio, "Pedido", "InfPedidoCancelamento", Certificado);
+        retornoWebservice.XmlEnvio = XmlSigning.AssinarXmlTodos(retornoWebservice.XmlEnvio, "Rps", "InfDeclaracaoPrestacaoServico", Certificado);
         retornoWebservice.XmlEnvio = XmlSigning.AssinarXml(retornoWebservice.XmlEnvio, "SubstituirNfseEnvio", "SubstituicaoNfse", Certificado);
     }
 

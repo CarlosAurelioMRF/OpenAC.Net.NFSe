@@ -216,8 +216,9 @@ internal sealed class ProviderFiorilli201 : ProviderABRASF201
     
     protected override void AssinarSubstituirNFSe(RetornoSubstituirNFSe retornoWebservice)
     {
+        // O Pedido e o Rps vão sem assinatura (ver PrepararSubstituirNFSe).
         if(Configuracoes.WebServices.Ambiente == DFeTipoAmbiente.Producao)
-            base.AssinarSubstituirNFSe(retornoWebservice);
+            retornoWebservice.XmlEnvio = XmlSigning.AssinarXml(retornoWebservice.XmlEnvio, "SubstituirNfseEnvio", "SubstituicaoNfse", Certificado);
     }
     
     #endregion Services
